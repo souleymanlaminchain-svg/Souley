@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>تطبيق الكاميرا الخارقة Pro</title>
+    <style>
+        :root {
+            --primary: #00ff96;
+            --dark: #0a0a0a;
+            --night: #4e4eff;
+        }
+
+        body {
+            margin: 0;
+            background-color: #000;
+            font-family: 'Segoe UI', sans-serif;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            color: white;
+            overflow: hidden;
+        }
+
+        /* حاوية الكاميرا */
+        #viewport {
+            position: relative;
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background: #111;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: filter 0.4s ease;
+        }
+
+        /* إطار التركيز الذكي */
+        .focus-box {
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            border: 2px solid var(--primary);
+            border-radius: 8px;
+            pointer-events: none;
+            display: none;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(1.2); opacity: 0; }
+        }
+
+        /* لوحة التحكم */
+        .ui-panel {
+            height: 180px;
+            background: linear-gradient(transparent, rgba(0,0,0,0.9));
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            padding-bottom: 20px;
+        }
+
+        .controls {
+            display: flex;
+            align-items: center;
+            gap: 50px;
+        }
+
+        .shutter {
+            width: 80px;
+            height: 80px;
+            background: white;
+            border-radius: 50%;
+            border: 6px solid #333;
+            cursor: pointer;
+            outline: none;
+        }
+
+        .shutter:active { transform: scale(0.9); border-color: var(--primary); }
+
+        .icon-btn {
+            background: rgba(255,255,255,0.1);
+            border: none;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            color: white;
+            font-size: 20px;
+            cursor: pointer;
+        }
+
+        .active-night {
+            background: var(--night);
+            box-shadow: 0 0 20px var(--night);
+        }
+
+        /* فلاش التقاط الصور */
+        #flash {
+            position: absolute;
+            inset: 0;
+            background: white;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="viewport">
+        <video id="video" autoplay playsinline></video>
+        <div id="focus-box" class="focus-box"></div>
+        <div id="flash"></div>
+    </div>
+
+    <div class="ui-panel">
+        <div style="color: var(--primary); font-weight: bold; font-size: 14px; letter-spacing: 2px;">ULTRA HD MODE</div>
+        <div class="controls">
+            <button class="icon-btn" id="nightBtn" onclick="toggleNight()">🌙</button>
+            <button class="shutter" onclick="capture()"></button>
+            <button class="icon-btn" onclick="location.reload()">🔄</button>
+        </div>
+    </div>
+
+    <canvas id="canvas" style="display:none;"></canvas>
+
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const flash = document.getElementById('flash');
+        const focusBox = document.getElementById('focus-box');
+        let nightMode = false;
+
+        // تشغيل الكاميرا بأفضل جودة ممكنة
+        async function startApp() {
+            const options = {
+                video: {
+                    facingMode: "environment",
+                    width: { ideal: 3840 },
+                    height: { ideal: 2160 }
+                }
+            };
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia(options);
+                video.srcObject = stream;
+            } catch (err) {
+                // محاولة ثانية بجودة أقل للأجهزة الضعيفة
+                navigator.mediaDevices.getUserMedia({ video: true })
+                .then(stream => video.srcObject = stream)
+                .catch(() => alert("خطأ: الكاميرا غير مدعومة. تأكد من استخدام رابط HTTPS"));
+            }
+        }
+
+        // تفعيل الوضع الليلي
+        function toggleNight() {
+            nightMode = !nightMode;
+            document.getElementById('nightBtn').classList.toggle('active-night');
+            video.style.filter = nightMode ? 
+                "brightness(1.6) contrast(1.2) saturate(1.4)" : 
+                "brightness(1.05) contrast(1.1) saturate(1.1)";
+        }
+
+        // التقاط الصورة ومعالجتها
+        function capture() {
+            // تأثير الفلاش
+            flash.style.opacity = '1';
+            setTimeout(() => flash.style.opacity = '0', 150);
+
+            const ctx = canvas.getContext('2d');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+
+            // تحسين الصورة قبل الحفظ
+            ctx.filter = nightMode ? 
+                "brightness(1.5) contrast(1.2) saturate(1.2)" : 
+                "contrast(1.1) brightness(1.05) saturate(1.1)";
+            
+            ctx.drawImage(video, 0, 0);
+            
+            // حفظ الصورة
+            const img = canvas.toDataURL("image/jpeg", 1.0);
+            const link = document.createElement('a');
+            link.href = img;
+            link.download = `Extra_HD_${Date.now()}.jpg`;
+            link.click();
+        }
+
+        // محاكاة التركيز عند اللمس
+        video.onclick = (e) => {
+            focusBox.style.left = `${e.clientX - 35}px`;
+            focusBox.style.top = `${e.clientY - 35}px`;
+            focusBox.style.display = 'block';
+            setTimeout(() => focusBox.style.display = 'none', 1000);
+        };
+
+        window.onload = startApp;
+    </script>
+</body>
+</html>
